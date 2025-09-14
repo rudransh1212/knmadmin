@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-100">
+
+    <!-- Header -->
+    <header class="bg-white shadow-md">
+        <div class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <h1 class="text-2xl font-bold text-gray-900">Admin Panel</h1>
+            <a href="index.html" target="_blank" class="bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors duration-300 shadow-sm flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                  <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
+                  <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.022 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd" />
+                </svg>
+                View Live Site
+            </a>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-6 py-8">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Left Column: Forms -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-bold mb-4">Add New Content</h2>
+                <!-- Add Category Form -->
+                <div class="bg-gray-50 p-4 rounded-lg mb-6 border">
+                    <h3 class="font-semibold text-lg mb-3">1. Add a New Category</h3>
+                    <form id="add-category-form">
+                        <input type="text" id="new-category-name" placeholder="e.g., Carbon Fiber Plates" class="w-full p-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                        <button type="submit" class="w-full mt-3 bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700">Add Category</button>
+                    </form>
+                </div>
+
+                <!-- Add Photo Form -->
+                <div class="bg-gray-50 p-4 rounded-lg border">
+                    <h3 class="font-semibold text-lg mb-3">2. Add Photo to a Category</h3>
+                    <form id="add-photo-form">
+                        <div class="mb-3">
+                            <label for="category-select" class="block text-sm font-medium text-gray-700 mb-1">Select Category</label>
+                            <select id="category-select" class="w-full p-2 border border-gray-300 rounded-md" required></select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="photo-upload" class="block text-sm font-medium text-gray-700 mb-1">Upload Photo</label>
+                            <input type="file" id="photo-upload" accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" required>
+                        </div>
+                        <button type="submit" class="w-full mt-3 bg-green-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-700">Add Photo</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Column: Management -->
+            <div id="manage-section" class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-bold mb-4">Manage Catalog</h2>
+                <div id="management-container" class="space-y-4">
+                    <!-- Management UI will be rendered here -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-green-500 text-white py-2 px-5 rounded-lg shadow-xl opacity-0 transition-opacity duration-300">
+        <p id="toast-message"></p>
+    </div>
+    
+    <!-- Deletion Confirmation Modal -->
+    <div id="delete-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-sm">
+            <h3 class="text-lg font-bold mb-4">Confirm Deletion</h3>
+            <p id="modal-text" class="text-gray-600 mb-6">Are you sure you want to delete this item? This action cannot be undone.</p>
+            <div class="flex justify-end space-x-4">
+                <button id="modal-cancel-btn" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300">Cancel</button>
+                <button id="modal-confirm-btn" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getFirestore, collection, onSnapshot, addDoc, doc, deleteDoc, updateDoc, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        // --- PASTE YOUR FIREBASE CONFIGURATION HERE ---
+        const firebaseConfig = {
+         apiKey: "AIzaSyAtuMB_MEPf866Ty2Me-MREvXJlx34l7a4",
+  authDomain: "numplate-a5ffb.firebaseapp.com",
+  projectId: "numplate-a5ffb",
+  storageBucket: "numplate-a5ffb.firebasestorage.app",
+  messagingSenderId: "1097213390129",
+  appId: "1:1097213390129:web:31801c696df63ff59d9410"
+        };
+        // ---------------------------------------------
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const categoriesCol = collection(db, 'categories');
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Form Elements
+            const addCategoryForm = document.getElementById('add-category-form');
+            const newCategoryNameInput = document.getElementById('new-category-name');
+            const addPhotoForm = document.getElementById('add-photo-form');
+            const categorySelect = document.getElementById('category-select');
+            const photoUploadInput = document.getElementById('photo-upload');
+            const managementContainer = document.getElementById('management-container');
+
+            // Modal Elements
+            const deleteModal = document.getElementById('delete-modal');
+            const modalText = document.getElementById('modal-text');
+            const modalCancelBtn = document.getElementById('modal-cancel-btn');
+            const modalConfirmBtn = document.getElementById('modal-confirm-btn');
+            
+            let deleteAction = null; 
+
+            function showToast(message, isSuccess = true) {
+                const toast = document.getElementById('toast');
+                const toastMessage = document.getElementById('toast-message');
+                toastMessage.textContent = message;
+                toast.className = toast.className.replace(/bg-\w+-500/, isSuccess ? 'bg-green-500' : 'bg-red-500');
+                toast.classList.remove('opacity-0');
+                setTimeout(() => toast.classList.add('opacity-0'), 3000);
+            }
+
+            function showDeleteModal(text, onConfirm) {
+                modalText.textContent = text;
+                deleteAction = onConfirm;
+                deleteModal.classList.remove('hidden');
+            }
+
+            function hideDeleteModal() {
+                deleteAction = null;
+                deleteModal.classList.add('hidden');
+            }
+
+            function renderAdminPage(categories) {
+                // Render dropdown
+                categorySelect.innerHTML = '<option value="" disabled selected>Choose a category</option>';
+                categories.forEach(category => {
+                    const option = document.createElement('option');
+                    option.value = category.id;
+                    option.textContent = category.name;
+                    categorySelect.appendChild(option);
+                });
+
+                // Render management view
+                managementContainer.innerHTML = '';
+                 if (categories.length === 0) {
+                     managementContainer.innerHTML = `<p class="text-gray-500">No categories found. Add one to get started!</p>`;
+                     return;
+                 }
+                categories.forEach(category => {
+                    const categoryDiv = document.createElement('div');
+                    categoryDiv.className = 'p-3 border rounded-lg bg-gray-50';
+                    
+                    const headerDiv = document.createElement('div');
+                    headerDiv.className = 'flex justify-between items-center mb-2';
+                    headerDiv.innerHTML = `<h4 class="font-semibold">${category.name}</h4>`;
+                    const deleteCatBtn = document.createElement('button');
+                    deleteCatBtn.innerHTML = `&times;`;
+                    deleteCatBtn.className = 'text-red-500 font-bold text-2xl hover:text-red-700 leading-none';
+                    deleteCatBtn.title = 'Delete this category';
+                    deleteCatBtn.onclick = () => deleteCategory(category.id, category.name);
+                    headerDiv.appendChild(deleteCatBtn);
+
+                    const imageGrid = document.createElement('div');
+                    imageGrid.className = 'grid grid-cols-3 gap-2';
+                    if (category.images && category.images.length > 0) {
+                        category.images.forEach(imgSrc => {
+                            const imgContainer = document.createElement('div');
+                            imgContainer.className = 'relative';
+                            imgContainer.innerHTML = `<img src="${imgSrc}" class="w-full h-20 object-cover rounded">`;
+                            const deleteImgBtn = document.createElement('button');
+                            deleteImgBtn.innerHTML = `&times;`;
+                            deleteImgBtn.className = 'absolute top-0 right-0 m-1 bg-red-600 text-white rounded-full h-5 w-5 flex items-center justify-center text-xs font-bold leading-none';
+                            deleteImgBtn.onclick = () => deleteImage(category.id, imgSrc);
+                            imgContainer.appendChild(deleteImgBtn);
+                            imageGrid.appendChild(imgContainer);
+                        });
+                    } else {
+                        imageGrid.innerHTML = `<p class="col-span-3 text-sm text-gray-400">No images yet.</p>`;
+                    }
+
+                    categoryDiv.appendChild(headerDiv);
+                    categoryDiv.appendChild(imageGrid);
+                    managementContainer.appendChild(categoryDiv);
+                });
+            }
+
+            async function deleteCategory(categoryId, categoryName) {
+                showDeleteModal(`Are you sure you want to delete the "${categoryName}" category and all its photos?`, async () => {
+                    try {
+                        await deleteDoc(doc(db, 'categories', categoryId));
+                        showToast('Category deleted!');
+                    } catch (error) {
+                        console.error("Error deleting category: ", error);
+                        showToast('Error deleting category.', false);
+                    }
+                });
+            }
+
+            async function deleteImage(categoryId, imgSrc) {
+                 showDeleteModal('Are you sure you want to delete this photo?', async () => {
+                    try {
+                        const categoryDocRef = doc(db, 'categories', categoryId);
+                        await updateDoc(categoryDocRef, {
+                            images: arrayRemove(imgSrc)
+                        });
+                        showToast('Image deleted!');
+                    } catch(error) {
+                        console.error("Error deleting image: ", error);
+                        showToast('Error deleting image.', false);
+                    }
+                });
+            }
+            
+            // Event Handlers
+            modalCancelBtn.addEventListener('click', hideDeleteModal);
+            modalConfirmBtn.addEventListener('click', () => {
+                if (typeof deleteAction === 'function') {
+                    deleteAction();
+                }
+                hideDeleteModal();
+            });
+
+            addCategoryForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const name = newCategoryNameInput.value.trim();
+                if (name) {
+                    try {
+                        await addDoc(categoriesCol, {
+                            name: name,
+                            images: []
+                        });
+                        newCategoryNameInput.value = '';
+                        showToast('Category added successfully!');
+                    } catch (error) {
+                        console.error("Error adding category: ", error);
+                        showToast('Error adding category.', false);
+                    }
+                }
+            });
+
+            addPhotoForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const categoryId = categorySelect.value;
+                const file = photoUploadInput.files[0];
+                if (!categoryId || !file) {
+                    showToast('Please select a category and a file.', false);
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = async (event) => {
+                    const imgSrc = event.target.result;
+                    try {
+                        const categoryDocRef = doc(db, 'categories', categoryId);
+                        await updateDoc(categoryDocRef, {
+                            images: arrayUnion(imgSrc)
+                        });
+                        addPhotoForm.reset();
+                        showToast('Photo added successfully!');
+                    } catch (error) {
+                        console.error("Error adding photo: ", error);
+                        showToast('Error adding photo.', false);
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+
+            // Listen for real-time updates from Firestore
+            onSnapshot(categoriesCol, (snapshot) => {
+                const categories = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                // Sort categories alphabetically by name for consistency
+                categories.sort((a, b) => a.name.localeCompare(b.name));
+                renderAdminPage(categories);
+            }, (error) => {
+                console.error("Error fetching real-time categories: ", error);
+                showToast("Error updating category list.", false);
+            });
+        });
+    </script>
+</body>
+</html>
+
